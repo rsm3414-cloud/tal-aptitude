@@ -1,0 +1,1982 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>社内適性検査システム</title>
+
+<!-- ============================================================
+  Supabase 接続設定
+  GitHubにpushする前に、以下の2つの値を設定してください。
+  Supabase Dashboard > Project Settings > API から取得できます。
+============================================================ -->
+<script>
+  const SUPABASE_URL = 'https://qybfujeninjvmycwbttb.supabase.co';   // 例: https://xxxx.supabase.co
+  const SUPABASE_ANON_KEY = 'sb_publishable_ePB8wEA0NvQb5X0aVlbRAQ_Knj0gdzX'; // 例: eyJhbGci...
+  // SUPABASE_SERVICE_KEY は使用しません（ANON_KEYで統一）
+
+  // Supabase REST API ヘルパー
+  async function supabaseInsert(data) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/tal_results`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Prefer': 'return=minimal'
+      },
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error(`Supabase insert failed: ${res.status}`);
+  }
+
+  async function supabaseFetchAll() {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/tal_results?order=created_at.desc`, {
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+      }
+    });
+    if (!res.ok) throw new Error(`Supabase fetch failed: ${res.status}`);
+    return await res.json();
+  }
+
+  async function supabaseDeleteAll() {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/tal_results?id=gte.0`, {
+      method: 'DELETE',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+      }
+    });
+    if (!res.ok) throw new Error(`Supabase delete failed: ${res.status}`);
+  }
+</script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700&family=Noto+Serif+JP:wght@400;600&display=swap');
+
+/* ── Base ── */
+:root {
+  --bg:        #f4f3f0;
+  --bg2:       #eeece8;
+  --bg3:       #e8e6e1;
+  --surface:   #ffffff;
+  --border:    #d8d4cd;
+  --border2:   #c5c0b8;
+  --text:      #1e1c19;
+  --text2:     #4a4640;
+  --text3:     #8a8580;
+  --accent:    #2c5282;
+  --accent2:   #1a3a5c;
+  --accent-bg: #eef2f8;
+  --gold:      #8a6a20;
+  --gold-bg:   #faf6ed;
+  --success:   #276749;
+  --error:     #c53030;
+  --error-bg:  #fff5f5;
+  --radius:    3px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Screens ── */
+.screen { display:none; min-height:100vh; }
+.screen.active { display:flex; flex-direction:column; }
+
+/* ════════════════════════════════
+   SPLASH
+════════════════════════════════ */
+#splash {
+  background: var(--surface);
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+#splash::before {
+  content:'';
+  position:absolute; inset:0;
+  background:
+    linear-gradient(135deg, #f0ede8 0%, #ffffff 50%, #eef2f8 100%);
+  z-index:0;
+}
+.splash-content {
+  position:relative; z-index:1;
+  text-align:center;
+  padding: 60px 32px;
+  max-width: 480px;
+  width:100%;
+}
+.splash-logo-mark {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:56px; height:56px;
+  border: 1.5px solid var(--border2);
+  margin-bottom:32px;
+  background: var(--surface);
+}
+.splash-logo-mark span {
+  font-family: 'Noto Serif JP', serif;
+  font-size:18px; font-weight:600;
+  color: var(--accent2);
+  letter-spacing:0.05em;
+}
+.splash-title {
+  font-family: 'Noto Serif JP', serif;
+  font-size: clamp(22px, 4vw, 32px);
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+  margin-bottom: 8px;
+  letter-spacing: 0.04em;
+}
+.splash-title em {
+  display:block;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-style:normal;
+  font-size: clamp(11px, 1.8vw, 13px);
+  font-weight:400;
+  color: var(--text3);
+  letter-spacing:0.22em;
+  text-transform:uppercase;
+  margin-top:6px;
+}
+.splash-divider {
+  width:40px; height:1px;
+  background: var(--border2);
+  margin: 24px auto;
+}
+.splash-sub {
+  font-size:11px; color:var(--text3);
+  letter-spacing:0.18em; text-transform:uppercase;
+  margin-bottom:40px;
+}
+.btn-group {
+  display:flex; flex-direction:column; gap:10px; align-items:stretch;
+}
+
+/* ── Buttons ── */
+.btn {
+  display:inline-flex; align-items:center; justify-content:center;
+  gap:8px; padding:13px 28px;
+  border:none; cursor:pointer;
+  font-family:'Noto Sans JP',sans-serif;
+  font-size:13px; font-weight:500;
+  letter-spacing:0.06em;
+  transition: all 0.18s ease;
+  border-radius: var(--radius);
+}
+.btn-primary {
+  background: var(--accent2);
+  color: #ffffff;
+  border: 1px solid var(--accent2);
+}
+.btn-primary:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 4px 16px rgba(44,82,130,0.22);
+  transform: translateY(-1px);
+}
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text2);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover {
+  border-color: var(--border2);
+  background: var(--bg2);
+}
+
+/* ════════════════════════════════
+   LOGIN
+════════════════════════════════ */
+#login {
+  background: #ffffff;
+  align-items: center;
+  justify-content: center;
+}
+.login-wrap {
+  width: 100%;
+  max-width: 380px;
+  margin: 24px;
+  padding: 56px 44px 48px;
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 40px;
+}
+.login-brand-mark {
+  width: 32px; height: 32px;
+  background: #1a3a5c;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.login-brand-mark span {
+  font-size: 9px; font-weight: 700;
+  color: #ffffff; letter-spacing: 0.1em;
+}
+.login-brand-name {
+  font-size: 12px; font-weight: 600;
+  color: #1e1c19; letter-spacing: 0.06em;
+}
+.login-brand-sub {
+  font-size: 10px; color: #8a8580;
+  letter-spacing: 0.04em; margin-top: 1px;
+}
+.login-heading {
+  font-size: 26px; font-weight: 700;
+  color: #1e1c19; letter-spacing: -0.01em;
+  margin-bottom: 6px;
+  font-family: 'Noto Sans JP', sans-serif;
+}
+.login-subheading {
+  font-size: 13px; color: #8a8580;
+  margin-bottom: 36px;
+}
+.field { margin-bottom: 18px; }
+.field label {
+  display: block;
+  font-size: 12px; font-weight: 600;
+  color: #4a4640;
+  margin-bottom: 6px;
+}
+.field input {
+  width: 100%;
+  padding: 11px 14px;
+  background: #ffffff;
+  border: 1px solid #e0ddd8;
+  color: #1e1c19;
+  font-size: 14px;
+  font-family: 'Noto Sans JP', sans-serif;
+  outline: none;
+  border-radius: 6px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.field input::placeholder { color: #c0bbb5; }
+.field input:focus {
+  border-color: #1a3a5c;
+  box-shadow: 0 0 0 3px rgba(26,58,92,0.08);
+}
+.login-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 13px;
+  background: #1a3a5c;
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 13px; font-weight: 600;
+  letter-spacing: 0.06em;
+  border-radius: 6px;
+  transition: background 0.18s, box-shadow 0.18s, transform 0.15s;
+}
+.login-btn:hover {
+  background: #2c5282;
+  box-shadow: 0 4px 14px rgba(26,58,92,0.22);
+  transform: translateY(-1px);
+}
+.login-btn:active { transform: translateY(0); }
+.login-error {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; color: #c53030;
+  margin-top: 12px;
+  background: #fff5f5;
+  border: 1px solid #fed7d7;
+  border-radius: 6px;
+  padding: 0; max-height: 0; overflow: hidden;
+  transition: padding 0.2s, max-height 0.2s;
+}
+.login-error:not(:empty) {
+  padding: 9px 12px;
+  max-height: 60px;
+}
+.back-link {
+  display: flex; align-items: center; justify-content: center;
+  gap: 4px;
+  color: #8a8580; font-size: 12px;
+  text-align: center; margin-top: 24px;
+  cursor: pointer; transition: color 0.15s;
+}
+.back-link:hover { color: #1a3a5c; }
+
+/* ════════════════════════════════
+   EXAMINEE FORM
+════════════════════════════════ */
+#examinee-form {
+  background: var(--bg);
+  align-items:center; justify-content:center;
+  padding: 48px 24px;
+}
+.form-card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  padding:48px 44px;
+  width:100%; max-width:480px;
+  box-shadow:0 1px 4px rgba(0,0,0,0.06);
+}
+.form-card-eyebrow {
+  font-size:10px; letter-spacing:0.22em;
+  text-transform:uppercase; color:var(--text3);
+  margin-bottom:12px;
+}
+.form-card-title {
+  font-family:'Noto Serif JP',serif;
+  font-size:22px; font-weight:600;
+  color:var(--text); margin-bottom:6px;
+}
+.form-card-desc {
+  font-size:13px; color:var(--text3);
+  line-height:1.7; margin-bottom:32px;
+  padding-bottom:24px;
+  border-bottom:1px solid var(--border);
+}
+.field-light { margin-bottom:20px; }
+.field-light label {
+  display:block;
+  font-size:11px; font-weight:600;
+  color:var(--text2); letter-spacing:0.1em;
+  text-transform:uppercase; margin-bottom:7px;
+}
+.field-light input,
+.field-light select {
+  width:100%; padding:11px 14px;
+  background:var(--bg);
+  border:1px solid var(--border);
+  color:var(--text); font-size:14px;
+  font-family:'Noto Sans JP',sans-serif;
+  outline:none; transition:all 0.18s;
+  border-radius: var(--radius);
+  appearance:none;
+}
+.field-light input:focus,
+.field-light select:focus {
+  border-color:var(--accent);
+  background:var(--surface);
+  box-shadow:0 0 0 3px rgba(44,82,130,0.08);
+}
+.note {
+  font-size:11px; color:var(--text3);
+  line-height:1.7; margin-bottom:24px;
+  padding:10px 14px;
+  background:var(--bg2);
+  border-left:2px solid var(--border2);
+}
+.form-start-btn {
+  width:100%; padding:14px;
+  background:var(--accent2); color:#fff;
+  border:none; cursor:pointer;
+  font-family:'Noto Sans JP',sans-serif;
+  font-size:14px; font-weight:600;
+  letter-spacing:0.08em;
+  transition:all 0.18s;
+  border-radius: var(--radius);
+}
+.form-start-btn:hover {
+  background:var(--accent);
+  box-shadow:0 4px 16px rgba(44,82,130,0.2);
+}
+
+/* ════════════════════════════════
+   TEST SCREEN
+════════════════════════════════ */
+#test {
+  background: var(--bg);
+  padding-bottom: 80px;
+}
+
+/* ヘッダー */
+.test-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+  height: 56px;
+  display:flex; align-items:center; justify-content:space-between;
+  position:sticky; top:0; z-index:10;
+}
+.test-header-title {
+  font-size:13px; font-weight:600;
+  color:var(--text2); letter-spacing:0.08em;
+  flex-shrink:0;
+}
+.test-progress-wrap {
+  flex:1; max-width:240px; margin:0 24px;
+}
+.test-progress-bar {
+  height:2px; background:var(--bg3);
+  border-radius:1px; overflow:hidden;
+}
+.test-progress-fill {
+  height:100%; background:var(--accent);
+  border-radius:1px; transition:width 0.4s ease;
+}
+.test-progress-text {
+  font-size:11px; color:var(--text3);
+  text-align:right; margin-top:5px;
+  font-variant-numeric: tabular-nums;
+}
+#section-label-header {
+  font-size:11px; color:var(--text3);
+  letter-spacing:0.06em; flex-shrink:0;
+}
+
+/* テスト本文 */
+.test-body {
+  max-width:680px; margin:0 auto;
+  padding: 40px 24px;
+}
+
+/* セクションバッジ */
+.section-badge {
+  display:inline-flex; align-items:center; gap:8px;
+  background:var(--accent-bg);
+  border:1px solid rgba(44,82,130,0.15);
+  color:var(--accent2);
+  font-size:11px; font-weight:600;
+  letter-spacing:0.12em; text-transform:uppercase;
+  padding:6px 14px;
+  margin-bottom:16px;
+  border-radius: var(--radius);
+}
+
+/* セクション説明 */
+.section-intro {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-left:3px solid var(--accent);
+  padding:16px 20px;
+  font-size:13px; color:var(--text2);
+  line-height:1.8; margin-bottom:28px;
+}
+
+/* 設問カード */
+.q-card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  padding:28px 28px 22px;
+  margin-bottom:12px;
+  transition:box-shadow 0.18s, border-color 0.18s;
+  border-radius: var(--radius);
+}
+.q-card:focus-within {
+  border-color: var(--border2);
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+}
+.q-num {
+  font-size:10px; font-weight:700;
+  color:var(--accent); letter-spacing:0.18em;
+  text-transform:uppercase; margin-bottom:10px;
+}
+.q-text {
+  font-size:15px; font-weight:500;
+  color:var(--text); line-height:1.75;
+  margin-bottom:20px;
+}
+.q-options { display:flex; flex-direction:column; gap:6px; }
+
+.q-option {
+  display:flex; align-items:center; gap:12px;
+  padding:11px 16px;
+  border:1px solid var(--border);
+  background:var(--bg);
+  cursor:pointer;
+  font-size:13px; color:var(--text2);
+  transition:all 0.15s;
+  border-radius: var(--radius);
+  user-select:none;
+}
+.q-option:hover {
+  border-color:var(--border2);
+  background:var(--surface);
+}
+.q-option.selected {
+  border-color:var(--accent);
+  background:var(--accent-bg);
+  color:var(--accent2);
+}
+.q-option input[type=radio] { display:none; }
+.q-dot {
+  width:16px; height:16px; border-radius:50%;
+  border:1.5px solid var(--border2);
+  flex-shrink:0; transition:all 0.15s;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--surface);
+}
+.q-option.selected .q-dot {
+  border-color:var(--accent);
+  background:var(--accent);
+}
+.q-option.selected .q-dot::after {
+  content:''; width:5px; height:5px;
+  border-radius:50%; background:#ffffff;
+}
+.q-required {
+  font-size:11px; color:var(--error);
+  margin-top:8px; display:none;
+}
+
+/* ナビゲーション */
+.test-nav {
+  display:flex; justify-content:space-between;
+  align-items:center; margin-top:36px;
+  padding-top:24px;
+  border-top:1px solid var(--border);
+}
+.btn-navy {
+  background:var(--accent2); color:#ffffff;
+  padding:12px 28px; border:none; cursor:pointer;
+  font-family:'Noto Sans JP',sans-serif;
+  font-size:13px; font-weight:600;
+  letter-spacing:0.06em;
+  transition:all 0.18s;
+  border-radius: var(--radius);
+}
+.btn-navy:hover {
+  background:var(--accent);
+  box-shadow:0 4px 12px rgba(44,82,130,0.2);
+}
+.btn-navy:disabled { opacity:0.35; cursor:default; box-shadow:none; }
+.btn-outline {
+  background:var(--surface); color:var(--text2);
+  border:1px solid var(--border);
+  padding:12px 28px; cursor:pointer;
+  font-family:'Noto Sans JP',sans-serif;
+  font-size:13px; transition:all 0.18s;
+  border-radius: var(--radius);
+}
+.btn-outline:hover {
+  border-color:var(--border2);
+  background:var(--bg2);
+}
+
+/* ════════════════════════════════
+   COMPLETE
+════════════════════════════════ */
+#complete {
+  background:var(--bg);
+  align-items:center; justify-content:center;
+}
+.complete-box {
+  text-align:center; padding:60px 32px;
+  max-width:480px; width:100%;
+}
+.complete-check {
+  width:56px; height:56px;
+  background:var(--accent2);
+  border-radius:50%;
+  display:inline-flex; align-items:center; justify-content:center;
+  margin-bottom:24px;
+}
+.complete-check svg { width:26px; height:26px; }
+.complete-title {
+  font-family:'Noto Serif JP',serif;
+  font-size:24px; font-weight:600;
+  color:var(--text); margin-bottom:12px;
+}
+.complete-msg {
+  font-size:14px; color:var(--text2);
+  line-height:1.8;
+}
+.complete-icon { display:none; } /* 旧アイコン非表示 */
+
+/* ════════════════════════════════
+   ADMIN（変更なし・最小限）
+════════════════════════════════ */
+#admin {
+  background:var(--bg);
+  min-height:100vh; flex-direction:column;
+}
+.admin-header {
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  padding:16px 32px;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.admin-header-title {
+  font-family:'Noto Serif JP',serif;
+  color:var(--text); font-size:18px; font-weight:600;
+}
+.admin-header-sub {
+  font-size:10px; color:var(--text3);
+  letter-spacing:0.15em; text-transform:uppercase; margin-top:2px;
+}
+.admin-body { padding:32px; max-width:1200px; margin:0 auto; width:100%; }
+.stats-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:16px; margin-bottom:40px;
+}
+.stat-card {
+  background:var(--surface); border:1px solid var(--border);
+  padding:24px;
+}
+.stat-label {
+  font-size:10px; color:var(--text3);
+  letter-spacing:0.1em; text-transform:uppercase; margin-bottom:8px;
+  font-weight:600;
+}
+.stat-val {
+  font-size:34px; font-weight:700;
+  color:var(--accent2); font-variant-numeric:tabular-nums;
+}
+.stat-sub { font-size:11px; color:var(--text3); margin-top:4px; }
+.section-title {
+  font-size:16px; font-weight:600; color:var(--text);
+  margin-bottom:20px; padding-bottom:12px;
+  border-bottom:1px solid var(--border);
+}
+.results-list { display:flex; flex-direction:column; gap:12px; }
+.result-card {
+  background:var(--surface); border:1px solid var(--border);
+  cursor:pointer; transition:box-shadow 0.18s;
+  border-radius: var(--radius);
+}
+.result-card:hover { box-shadow:0 2px 12px rgba(0,0,0,0.07); }
+.result-card-header {
+  padding:18px 24px;
+  display:flex; align-items:center; justify-content:space-between;
+  border-bottom:1px solid transparent;
+}
+.result-card.open .result-card-header { border-bottom-color:var(--border); }
+.result-name { font-size:15px; font-weight:600; color:var(--text); }
+.result-meta { font-size:12px; color:var(--text3); margin-top:3px; }
+.result-badges {
+  display:flex; gap:8px; flex-wrap:wrap; align-items:center;
+}
+.badge {
+  padding:3px 10px; font-size:10px; font-weight:700;
+  letter-spacing:0.06em; border-radius:2px;
+}
+.badge-type {
+  background:var(--accent-bg); color:var(--accent2);
+  border:1px solid rgba(44,82,130,0.2);
+}
+.result-toggle {
+  color:var(--text3); font-size:16px;
+  transition:transform 0.2s; margin-left:12px;
+}
+.result-card.open .result-toggle { transform:rotate(180deg); }
+.result-detail { display:none; padding:24px; }
+.result-card.open .result-detail { display:block; }
+.trait-grid {
+  display:grid; grid-template-columns:1fr 1fr;
+  gap:10px 32px; margin-bottom:24px;
+}
+@media(max-width:600px){.trait-grid{grid-template-columns:1fr;}}
+.trait-row {}
+.trait-label-row {
+  display:flex; justify-content:space-between;
+  align-items:baseline; margin-bottom:5px;
+}
+.trait-name { font-size:12px; font-weight:500; color:var(--text2); }
+.trait-score { font-size:12px; font-weight:700; color:var(--accent2); }
+.trait-bar-bg {
+  height:4px; background:var(--bg3); border-radius:2px;
+}
+.trait-bar-fill { height:100%; border-radius:2px; transition:width 0.6s ease; }
+.trait-bar-fill.high  { background:var(--accent2); }
+.trait-bar-fill.mid   { background:var(--border2); }
+.trait-bar-fill.low   { background:#c5bfb8; }
+.profile-section {
+  margin-top:20px; padding-top:20px;
+  border-top:1px solid var(--bg3);
+}
+.profile-title {
+  font-size:10px; font-weight:700; color:var(--text3);
+  letter-spacing:0.12em; text-transform:uppercase; margin-bottom:10px;
+}
+.profile-type-box {
+  background:var(--bg2); border:1px solid var(--border);
+  padding:18px 22px; margin-bottom:14px;
+}
+.profile-type-name {
+  font-size:17px; font-weight:700;
+  color:var(--accent2); margin-bottom:5px;
+}
+.profile-type-desc {
+  font-size:13px; color:var(--text2); line-height:1.7;
+}
+.profile-tags { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:14px; }
+.profile-tag {
+  background:var(--bg2); padding:4px 12px;
+  font-size:11px; color:var(--text2);
+  border:1px solid var(--border);
+  border-radius: var(--radius);
+}
+.profile-advice { font-size:13px; color:var(--text2); line-height:1.8; }
+.advice-label { font-weight:700; color:var(--text); }
+.no-results {
+  text-align:center; padding:60px 24px;
+  color:var(--text3); font-size:14px;
+}
+.admin-btn-row {
+  display:flex; gap:10px; margin-bottom:24px;
+  flex-wrap:wrap; align-items:center;
+}
+.btn-sm { padding:8px 18px !important; font-size:12px !important; }
+.tabs {
+  display:flex; border-bottom:1px solid var(--border);
+  margin-bottom:28px;
+}
+.tab {
+  padding:10px 22px; font-size:12px; cursor:pointer;
+  color:var(--text3); border-bottom:2px solid transparent;
+  margin-bottom:-1px; transition:all 0.18s; font-weight:500;
+  letter-spacing:0.04em;
+}
+.tab:hover { color:var(--text2); }
+.tab.active {
+  color:var(--accent2);
+  border-bottom-color:var(--accent2);
+  font-weight:700;
+}
+.tab-panel { display:none; }
+.tab-panel.active { display:block; }
+
+/* 管理者内ボックス */
+.profile-section { margin-top:20px; padding-top:20px; border-top:1px solid var(--bg3); }
+.au-meter-box {
+  background:var(--bg2); border:1px solid var(--border);
+  padding:14px 18px; margin-bottom:12px;
+}
+.retail-box {
+  border:2px solid var(--border2);
+  padding:18px 22px; margin-bottom:18px; position:relative; overflow:hidden;
+}
+.li-box {
+  background:var(--bg2); border:1px solid var(--border);
+  padding:14px 18px; margin-bottom:18px;
+}
+.warn-msg {
+  background:#fffbeb; border-left:3px solid #d69e2e;
+  padding:8px 12px; margin-top:8px;
+  font-size:11px; color:#7a5a00; line-height:1.6;
+}
+
+/* レスポンシブ */
+@media(max-width:600px){
+  .login-box, .form-card { padding:32px 20px; }
+  .admin-body { padding:16px; }
+  .test-header { padding:0 16px; }
+  .test-body { padding:24px 16px; }
+  .q-card { padding:20px 16px 18px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== SPLASH ===== -->
+<div id="splash" class="screen active">
+  <div class="splash-content">
+    <div class="splash-logo-mark"><span>TAL</span></div>
+    <div class="splash-title">
+      社内適性検査
+      <em>Talent Aptitude Lab</em>
+    </div>
+    <div class="splash-divider"></div>
+    <div class="splash-sub">Confidential · For Internal Use Only</div>
+    <div class="btn-group">
+      <button class="btn btn-primary" onclick="showScreen('examinee-form')">受検する</button>
+      <button class="btn btn-secondary" onclick="showScreen('login')">管理者ログイン</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ADMIN LOGIN ===== -->
+<div id="login" class="screen">
+  <div class="login-wrap">
+    <div class="login-brand">
+      <div class="login-brand-mark"><span>TAL</span></div>
+      <div>
+        <div class="login-brand-name">TAL Assessment</div>
+        <div class="login-brand-sub">Talent Aptitude Lab</div>
+      </div>
+    </div>
+    <div class="login-heading">管理者ログイン</div>
+    <div class="login-subheading">IDとパスワードを入力してください</div>
+    <div class="field">
+      <label>ユーザーID</label>
+      <input type="text" id="login-id" placeholder="admin" autocomplete="off">
+    </div>
+    <div class="field">
+      <label>パスワード</label>
+      <input type="password" id="login-pw" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="login-btn" onclick="doLogin()">ログイン</button>
+    <div class="login-error" id="login-error"></div>
+    <div class="back-link" onclick="showScreen('splash')">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      トップに戻る
+    </div>
+  </div>
+</div>
+
+<!-- ===== EXAMINEE FORM ===== -->
+<div id="examinee-form" class="screen">
+  <div class="form-card" style="margin:auto">
+    <div class="form-card-eyebrow">TAL Assessment</div>
+    <div class="form-card-title">受検者情報の入力</div>
+    <div class="form-card-desc">以下の情報を入力してから検査を開始してください。<br>回答内容は管理者のみが確認できます。</div>
+    <div class="field-light">
+      <label>氏名 <span style="color:var(--error)">*</span></label>
+      <input type="text" id="examinee-name" placeholder="山田 太郎">
+    </div>
+    <div class="field-light">
+      <label>社員番号 <span style="color:var(--error)">*</span></label>
+      <input type="text" id="examinee-id" placeholder="EMP-0001（必須）">
+    </div>
+    <div class="field-light">
+      <label>店舗・部署名 <span style="color:var(--error)">*</span></label>
+      <input type="text" id="examinee-dept" placeholder="例：○○店、本部 人事部">
+    </div>
+    <p class="note">※ 回答は匿名で集計され、結果は管理者のみ閲覧可能です。</p>
+    <button class="form-start-btn" onclick="startTest()">検査を開始する →</button>
+    <div class="back-link" onclick="showScreen('splash')" style="color:var(--text-light);margin-top:16px;text-align:center;font-size:12px;cursor:pointer;">← トップに戻る</div>
+  </div>
+</div>
+
+<!-- ===== TEST ===== -->
+<div id="test" class="screen">
+  <div class="test-header">
+    <div class="test-header-title">TAL 社内適性検査</div>
+    <div class="test-progress-wrap">
+      <div class="test-progress-bar"><div class="test-progress-fill" id="progress-fill" style="width:0%"></div></div>
+      <div class="test-progress-text" id="progress-text">0 / 0</div>
+    </div>
+    <div style="font-size:12px;color:rgba(255,255,255,0.3)" id="section-label-header"></div>
+  </div>
+  <div class="test-body" id="test-body"></div>
+</div>
+
+<!-- ===== COMPLETE ===== -->
+<div id="complete" class="screen">
+  <div class="complete-box">
+    <div class="complete-check">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+    </div>
+    <div class="complete-title">提出が完了しました</div>
+    <div class="complete-msg">
+      ご回答ありがとうございました。<br>
+      検査結果は管理者のみが確認できます。<br><br>
+      <span id="csv-notice" style="display:inline-block;background:var(--accent-bg);border:1px solid rgba(44,82,130,0.2);padding:14px 20px;margin-bottom:16px;font-size:13px;line-height:1.8;text-align:left;border-radius:var(--radius)">
+        📄 <strong style="color:var(--accent2)">CSVファイルが自動的にダウンロードされました。</strong><br>
+        ダウンロードされたファイルを<br>
+        担当者の指示した共有フォルダに保存してください。
+      </span><br>
+      <button onclick="reDownloadCSV()" style="background:var(--surface);border:1px solid var(--border);color:var(--text2);padding:8px 20px;font-size:12px;cursor:pointer;font-family:'Noto Sans JP',sans-serif;margin-bottom:16px;border-radius:var(--radius)">
+        CSVを再ダウンロード
+      </button><br>
+      <span style="font-size:12px;color:rgba(255,255,255,0.3)">保存が完了したらブラウザのタブを閉じてください。</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ADMIN DASHBOARD ===== -->
+<div id="admin" class="screen">
+  <div class="admin-header">
+    <div>
+      <div class="admin-header-title">管理者ダッシュボード</div>
+      <div class="admin-header-sub">TAL ASSESSMENT · ADMIN PANEL</div>
+    </div>
+    <button class="btn btn-secondary btn-sm" style="font-size:12px;padding:7px 16px" onclick="doLogout()">ログアウト</button>
+  </div>
+  <div class="admin-body">
+    <div class="stats-grid" id="stats-grid"></div>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('results')">受検結果一覧</div>
+      <div class="tab" onclick="switchTab('guide')">特性タイプ解説</div>
+      <div class="tab" onclick="switchTab('retail')">小売適性・見方</div>
+    </div>
+    <div class="tab-panel active" id="tab-results">
+      <div class="admin-btn-row">
+        <button class="btn btn-primary btn-sm" onclick="exportCSV()">📊 CSV 全件出力</button>
+        <button class="btn btn-primary btn-sm" onclick="exportJSON()">📦 JSON 出力（分析ツール連携）</button>
+        <label class="btn btn-outline btn-sm" style="cursor:pointer">
+          📂 CSV 取込（複数可）
+          <input type="file" accept=".csv" multiple style="display:none" onchange="importCSVFiles(event)">
+        </label>
+        <label class="btn btn-outline btn-sm" style="cursor:pointer">
+          📥 JSON 取込
+          <input type="file" accept=".json" style="display:none" onchange="importJSON(event)">
+        </label>
+        <button class="btn btn-outline btn-sm" onclick="clearData()" style="color:#c0392b;border-color:#c0392b">🗑 データ全消去</button>
+      </div>
+      <div class="results-list" id="results-list"></div>
+    </div>
+    <div class="tab-panel" id="tab-guide">
+      <div id="guide-content"></div>
+    </div>
+    <div class="tab-panel" id="tab-retail">
+      <div id="retail-content"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA: TAL-BASED QUESTIONS
+// 6 Trait dimensions, ~5 questions each = 30 questions total
+// Traits: 思考力(TH), 主体性(SJ), 協調性(KY), 誠実性(SE), 変革性(HK), 耐性(TS)
+// ============================================================
+// ============================================================
+// TRAITS: 6特性 + 自律/他律軸
+// reverse:true の設問は「当てはまる＝低スコア」として採点
+// ============================================================
+const TRAITS = {
+  TH:    { name: '思考力・分析力',          desc: '論理的・体系的に物事を考える力' },
+  SJ:    { name: '主体性・リーダーシップ',  desc: '自ら考え行動し、周囲を牽引する力' },
+  KY:    { name: '協調性・チームワーク',    desc: '他者と協力し、関係を築く力' },
+  SE:    { name: '誠実性・責任感',          desc: '約束や規範を守り、真摯に取り組む力' },
+  HK:    { name: '変革性・創造力',          desc: '新しいアイデアや変化を受け入れ推進する力' },
+  TS_WL: { name: 'ストレス耐性①業務量',   desc: '業務量・時間プレッシャーへの耐性' },
+  TS_IP: { name: 'ストレス耐性②対人',     desc: 'クレーム・否定的評価など対人ストレスへの耐性' },
+  TS_EM: { name: 'ストレス耐性③感情調節', desc: '感情を制御し冷静さを保つ力' },
+  AU:    { name: '自律・他律傾向',          desc: '高いほど自律型（自発・自己判断主導）、低いほど他律型（指示・協調主導）' },
+};
+// 管理者表示専用（受検者には非表示）
+const ADMIN_ONLY_TRAITS = {
+  RT: { name: '小売業適性スコア', desc: '接客・販売・チームオペレーション・変動対応など小売業務への総合適性（100点満点）' },
+  LI: { name: '回答信頼性',       desc: '社会的望ましさ・矛盾・極端回答パターンの総合信頼度（高いほど信頼性高い）' },
+};
+
+// ============================================================
+// SECTIONS & QUESTIONS
+// reverse:true → 選択値を反転して採点（6 - rawValue）
+// ============================================================
+const SECTIONS = [
+  {
+    id: 'S1',
+    title: '思考・判断スタイル',
+    intro: '日常の仕事や問題解決において、あなたがどのように考え判断するかについて問います。\nそれぞれの文について、自分に当てはまる度合いを選んでください。',
+    questions: [
+      // 順転（当てはまる＝高TH）
+      { id:'q01', text:'複雑な問題に直面したとき、まず情報を整理してから取り組む方だ。',             trait:'TH', reverse:false },
+      { id:'q02', text:'誰かの説明を聞くとき、「なぜそうなるのか」を自然に考えている。',             trait:'TH', reverse:false },
+      { id:'q03', text:'物事を判断するときは、感覚よりも根拠や事実を重視する方だ。',                 trait:'TH', reverse:false },
+      // 逆転（当てはまる＝低TH ＝ 直感・感覚型）
+      { id:'q04', text:'難しいことを考えるより、まず動いてみて後から修正する方が自分に合っている。', trait:'TH', reverse:true  },
+      { id:'q05', text:'詳細な分析よりも、その場の空気や流れで判断することが多い。',                 trait:'TH', reverse:true  },
+    ]
+  },
+  {
+    id: 'S2',
+    title: '行動・主体性',
+    intro: '仕事やグループの中での行動パターンについて問います。',
+    questions: [
+      // 順転（当てはまる＝高SJ）
+      { id:'q06', text:'指示を待つより、自分で考えて動き出す方が多い。',                             trait:'SJ', reverse:false },
+      { id:'q07', text:'チームの中で誰かがリードしなければ、自分が率先して動く。',                   trait:'SJ', reverse:false },
+      { id:'q08', text:'新しいプロジェクトや任務に対して、積極的に手を挙げる方だ。',                 trait:'SJ', reverse:false },
+      // 逆転（当てはまる＝低SJ ＝ 受動・サポート型）
+      { id:'q09', text:'誰かが方針を決めてから動く方が、自分は力を発揮しやすい。',                   trait:'SJ', reverse:true  },
+      { id:'q10', text:'目立つ役割より、縁の下でサポートする役割の方が自分に向いている。',           trait:'SJ', reverse:true  },
+    ]
+  },
+  {
+    id: 'S3',
+    title: '自律性・主導スタイル（自律型 vs 他律型）',
+    intro: '自分がどのように動機づけられ、行動を起こすかについて問います。\n正解・不正解はありません。自分の傾向に最も近いものを選んでください。',
+    questions: [
+      // 順転（当てはまる＝高AU＝自律型）
+      { id:'q11', text:'ルールや手順が明確でなくても、自分なりの基準で判断して進められる。',         trait:'AU', reverse:false },
+      { id:'q12', text:'やりたいことがあれば、許可を得る前に動いてしまうことがある。',               trait:'AU', reverse:false },
+      { id:'q13', text:'評価や承認がなくても、自分が正しいと思えばモチベーションを保てる。',         trait:'AU', reverse:false },
+      // 逆転（当てはまる＝低AU＝他律型）
+      { id:'q14', text:'上司や先輩の承認があると、安心して仕事に集中できる。',                       trait:'AU', reverse:true  },
+      { id:'q15', text:'手順や規則がはっきりしている方が、良いパフォーマンスを発揮できる。',         trait:'AU', reverse:true  },
+      { id:'q16', text:'チームの方針に沿って動く方が、自分勝手に動くより成果が出ると思う。',         trait:'AU', reverse:true  },
+    ]
+  },
+  {
+    id: 'S4',
+    title: '対人関係・協調性',
+    intro: '他者とのかかわり方やチームにおけるあなたのスタイルについて問います。',
+    questions: [
+      // 順転（当てはまる＝高KY）
+      { id:'q17', text:'意見の異なる相手とも、建設的に話し合いができる。',                           trait:'KY', reverse:false },
+      { id:'q18', text:'困っている同僚がいれば、自分の仕事を後回しにしても助ける方だ。',             trait:'KY', reverse:false },
+      { id:'q19', text:'多様な価値観を持つ人たちとも、うまく関係を築ける自信がある。',               trait:'KY', reverse:false },
+      // 逆転（当てはまる＝低KY ＝ 自己完結・競争型）
+      { id:'q20', text:'他者と合わせるより、自分のペースで進める方が仕事の質が上がる。',             trait:'KY', reverse:true  },
+      { id:'q21', text:'チームの意見に流されず、自分の判断を貫くことが多い。',                       trait:'KY', reverse:true  },
+    ]
+  },
+  {
+    id: 'S5',
+    title: '誠実性・規律',
+    intro: '仕事への取り組み姿勢や規律感について問います。',
+    questions: [
+      // 順転（当てはまる＝高SE）
+      { id:'q22', text:'期限や約束は、どんな事情があっても守ろうとする。',                           trait:'SE', reverse:false },
+      { id:'q23', text:'細かな作業でも、手を抜かずに丁寧に取り組む方だ。',                           trait:'SE', reverse:false },
+      { id:'q24', text:'問題が起きたとき、原因を誤魔化さず正直に報告できる。',                       trait:'SE', reverse:false },
+      // 逆転（当てはまる＝低SE ＝ 柔軟・合理優先型）
+      { id:'q25', text:'状況次第では、ルールよりも結果を優先することも必要だと思う。',               trait:'SE', reverse:true  },
+      { id:'q26', text:'完璧を目指すより、スピードを優先して80点で進める方が合っている。',           trait:'SE', reverse:true  },
+    ]
+  },
+  {
+    id: 'S6',
+    title: '変革性・創造力',
+    intro: '新しいアイデアや変化への向き合い方について問います。',
+    questions: [
+      // 順転（当てはまる＝高HK）
+      { id:'q27', text:'今までのやり方を疑い、より良い方法を自分から探すのが好きだ。',               trait:'HK', reverse:false },
+      { id:'q28', text:'前例のない取り組みにも、面白さを感じて挑戦できる。',                         trait:'HK', reverse:false },
+      // 逆転（当てはまる＝低HK ＝ 安定・継続型）
+      { id:'q29', text:'実績のある方法を着実に積み上げる方が、革新より重要だと思う。',               trait:'HK', reverse:true  },
+      { id:'q30', text:'変化が多い状況より、安定した環境で力を発揮できる。',                         trait:'HK', reverse:true  },
+    ]
+  },
+  {
+    id: 'S7',
+    title: 'ストレス耐性',
+    intro: 'プレッシャーや困難な状況における心理的な安定感について問います。3つの側面（業務量・対人・感情調節）から測定します。',
+    questions: [
+      // TS_WL: 業務量ストレス耐性
+      { id:'q31', text:'業務が重なって忙しくなっても、優先順位をつけて冷静に対処できる。',           trait:'TS_WL', reverse:false },
+      { id:'q32', text:'締め切りが複数重なっても、パニックにならず段取りを組み直せる。',             trait:'TS_WL', reverse:false },
+      { id:'q33', text:'急な業務追加やシフト変更があっても、柔軟に対応できる。',                     trait:'TS_WL', reverse:false },
+      { id:'q34', text:'仕事が溜まると気持ちが焦り、質が落ちることがある。',                         trait:'TS_WL', reverse:true  },
+      // TS_IP: 対人ストレス耐性
+      { id:'q35', text:'お客様や取引先から厳しいクレームを受けても、感情的にならず対応できる。',     trait:'TS_IP', reverse:false },
+      { id:'q36', text:'批判や否定的なフィードバックを受けても、前向きな改善材料として受け止められる。', trait:'TS_IP', reverse:false },
+      { id:'q37', text:'上司や同僚から強く指摘されると、ひどく落ち込んで回復に時間がかかる。',       trait:'TS_IP', reverse:true  },
+      // TS_EM: 感情調節
+      { id:'q38', text:'感情的になりやすい場面でも、冷静さを保って行動できる。',                     trait:'TS_EM', reverse:false },
+      { id:'q39', text:'結果が出なくても、自分のペースを崩さず努力を継続できる。',                   trait:'TS_EM', reverse:false },
+      { id:'q40', text:'仕事でミスをすると、その日一日ずっと気になって頭から離れないことが多い。',   trait:'TS_EM', reverse:true  },
+    ]
+  },
+  {
+    id: 'S8',
+    title: '接客・販売スタイル（小売業適性）',
+    intro: 'お客様対応や販売・売場運営に関するあなたのスタイルについて問います。小売・サービス業の実務場面を想定してお答えください。',
+    questions: [
+      // 小売適性設問（trait:'RT'）
+      { id:'q41', text:'初対面のお客様にも、自然に笑顔で声をかけられる方だ。',                       trait:'RT', reverse:false },
+      { id:'q42', text:'お客様のニーズを聞き出し、最適な商品を提案することにやりがいを感じる。',     trait:'RT', reverse:false },
+      { id:'q43', text:'混雑した売場でも、複数の業務を同時にこなしながら丁寧な対応ができる。',       trait:'RT', reverse:false },
+      { id:'q44', text:'在庫管理や陳列など、細かな作業を正確に繰り返すことが苦にならない。',         trait:'RT', reverse:false },
+      { id:'q45', text:'チームメンバーの状況を把握し、自分から手を差し伸べるタイプだ。',             trait:'RT', reverse:false },
+      { id:'q46', text:'繁忙期など売場が慌ただしい状況でも、明るく前向きに働ける。',                 trait:'RT', reverse:false },
+      // 逆転（当てはまる＝小売適性低）
+      { id:'q47', text:'見知らぬ人に話しかけることに、強い抵抗感がある。',                           trait:'RT', reverse:true  },
+      { id:'q48', text:'同じ作業の繰り返しが続くと、強い飽き・苦痛を感じやすい。',                   trait:'RT', reverse:true  },
+    ]
+  },
+  {
+    id: 'S9',
+    title: '日常場面での反応（参考設問）',
+    intro: '日常的な場面での感じ方や行動についてお答えください。正解・不正解はありません。直感で選んでください。',
+    // LI: 信頼性尺度（L尺度）。受検者には「参考設問」として提示し目的を隠す
+    questions: [
+      // L1: 社会的望ましさ検出（「完璧な人間」反応を捉える）
+      { id:'q49', text:'これまでの人生で、誰かに嘘をついたことは一度もない。',                       trait:'LI', reverse:false, li_type:'social_desirability' },
+      { id:'q50', text:'私はどんなときでも、約束を破ったことがない。',                               trait:'LI', reverse:false, li_type:'social_desirability' },
+      // L2: 自己批判的肯定（正直な人なら「ある」と答えやすい設問）
+      { id:'q51', text:'仕事中にふと別のことを考えてしまうことが、時々ある。',                       trait:'LI', reverse:true,  li_type:'honest_admission' },
+      { id:'q52', text:'誰かへの対応で、後から「もっとうまく言えたのに」と思うことがある。',         trait:'LI', reverse:true,  li_type:'honest_admission' },
+    ]
+  }
+];
+
+const OPTIONS = [
+  { label: 'とてもよく当てはまる', val: 5 },
+  { label: 'やや当てはまる', val: 4 },
+  { label: 'どちらともいえない', val: 3 },
+  { label: 'あまり当てはまらない', val: 2 },
+  { label: 'まったく当てはまらない', val: 1 },
+];
+
+// 自律/他律 軸の解説テキスト
+function getAuLabel(score) {
+  if (score >= 70) return { label: '自律型', color: '#0d1b2a', desc: '自分の判断・価値観で動くことを好む。指示がなくても行動でき、自発的にゴールを設定する。裁量の大きい環境や起案・推進役に向く。' };
+  if (score >= 40) return { label: 'バランス型', color: '#c9a84c', desc: '状況に応じて自律的にも他律的にも動ける柔軟なタイプ。チームの方針を尊重しながら自分の意見も出せる。多くの職場環境に適応しやすい。' };
+  return { label: '他律型', color: '#2e7d52', desc: '明確な指示・ルール・承認のある環境で力を発揮する。チームの方針に沿って着実に動き、安定的な成果を上げる。規律・手順が整った職場に適合しやすい。' };
+}
+
+// Personality Types based on dominant traits
+const PERSONALITY_TYPES = [
+  {
+    id: 'analyzer',
+    name: '緻密な分析者',
+    icon: '🔍',
+    dominant: ['TH', 'SE'],
+    desc: '論理的思考と誠実さを兼ね備え、データと根拠に基づいて着実に成果を出すタイプ。品質へのこだわりと責任感が強く、信頼されるエキスパートとして活躍します。',
+    strengths: ['分析力', '正確性', '誠実さ', '論理的判断'],
+    advice: '積極的な発言・提案を促すと、潜在的な思考力がさらに活かされます。',
+    fit: '品質管理、データ分析、会計・経理、技術職'
+  },
+  {
+    id: 'leader',
+    name: 'ビジョン型リーダー',
+    icon: '🚀',
+    dominant: ['SJ', 'HK'],
+    desc: '主体性と変革志向が高く、組織を前に進めるエネルギーを持つタイプ。新しい挑戦に積極的で、人を巻き込みながら変化を実現します。',
+    strengths: ['行動力', 'リーダーシップ', '創造性', '変革推進'],
+    advice: '大きなビジョンを持ちながら、細部への配慮と誠実さもバランスよく育むことが成長の鍵です。',
+    fit: 'プロジェクトリーダー、新規事業、営業・企画、管理職'
+  },
+  {
+    id: 'coordinator',
+    name: '調和型コーディネーター',
+    icon: '🤝',
+    dominant: ['KY', 'SE'],
+    desc: '協調性と誠実さが高く、チームの雰囲気を整えながら着実に成果を積み上げるタイプ。周囲から信頼され、縁の下の力持ちとして組織を支えます。',
+    strengths: ['チームワーク', '誠実さ', '共感力', '安定感'],
+    advice: '自己主張も磨くことで、より多くの場面で才能を発揮できます。',
+    fit: 'チームサポート、人事・教育、カスタマーサービス、企画補佐'
+  },
+  {
+    id: 'innovator',
+    name: '革新的イノベーター',
+    icon: '💡',
+    dominant: ['HK', 'TH'],
+    desc: '独創的な発想と分析力を組み合わせ、新しい視点で課題を解決するタイプ。既存の枠に縛られず、可能性を広げる革新的なアイデアを生み出します。',
+    strengths: ['創造性', '論理的革新', '好奇心', '問題解決'],
+    advice: '周囲を巻き込む協調性と実行力を意識的に高めることで、アイデアを確実に成果につなげられます。',
+    fit: 'R&D、商品企画、マーケティング、ITエンジニア'
+  },
+  {
+    id: 'stabilizer',
+    name: '安定型プロフェッショナル',
+    icon: '⚓',
+    dominant: ['TS_WL', 'SE'],
+    desc: 'ストレス耐性が高く、プレッシャー下でも安定したパフォーマンスを発揮するタイプ。誠実に職務を全うし、組織の安定した柱として機能します。',
+    strengths: ['安定感', 'ストレス耐性', '誠実さ', '継続力'],
+    advice: '積極的な変化への提案も取り入れると、さらに組織への貢献度が高まります。',
+    fit: '管理・運営部門、品質保証、法務・コンプライアンス、オペレーション'
+  },
+  {
+    id: 'connector',
+    name: '共感型コネクター',
+    icon: '🌐',
+    dominant: ['KY', 'SJ'],
+    desc: '高い共感力とリーダーシップを持ち、人と人をつなぎ、チームのポテンシャルを最大化するタイプ。多様なステークホルダーとの関係構築が得意です。',
+    strengths: ['共感力', '人脈構築', 'チームマネジメント', '調整力'],
+    advice: '論理的根拠を伴う説得力をさらに高めると、経営層への影響力が増します。',
+    fit: '営業、人事・採用、PR・広報、管理職・部門長'
+  }
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let examineeName = '';
+let examineeId = '';
+let examineeDept = '';
+let answers = {};
+let currentSection = 0;
+
+const ADMIN_CREDENTIALS = { id: 'admin', pw: 'admin1234' };
+// ※ STORAGE_KEY はローカル動作確認用として残す（Supabase未設定時のフォールバック）
+const STORAGE_KEY = 'tal_results_v2';
+
+// Supabase接続チェック
+const SUPABASE_ENABLED = (
+  typeof SUPABASE_URL !== 'undefined' &&
+  SUPABASE_URL.startsWith('https://') &&
+  typeof SUPABASE_ANON_KEY !== 'undefined' &&
+  SUPABASE_ANON_KEY.length > 10
+);
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+function doLogin() {
+  const id = document.getElementById('login-id').value.trim();
+  const pw = document.getElementById('login-pw').value.trim();
+  if (id === ADMIN_CREDENTIALS.id && pw === ADMIN_CREDENTIALS.pw) {
+    showScreen('admin');
+    renderAdmin();
+  } else {
+    document.getElementById('login-error').textContent = 'IDまたはパスワードが正しくありません。';
+  }
+}
+
+function doLogout() {
+  document.getElementById('login-id').value = '';
+  document.getElementById('login-pw').value = '';
+  document.getElementById('login-error').textContent = '';
+  showScreen('splash');
+}
+
+// ============================================================
+// TEST FLOW
+// ============================================================
+function startTest() {
+  const name = document.getElementById('examinee-name').value.trim();
+  if (!name) { alert('氏名を入力してください。'); return; }
+  const empId = document.getElementById('examinee-id').value.trim();
+  if (!empId) { alert('社員番号を入力してください。'); return; }
+  examineeName = name;
+  examineeId = empId;
+  examineeDept = document.getElementById('examinee-dept').value.trim();
+  if (!examineeDept) { alert('店舗・部署名を入力してください。'); return; }
+  answers = {};
+  currentSection = 0;
+  showScreen('test');
+  renderSection(0);
+}
+
+function renderSection(idx) {
+  const sec = SECTIONS[idx];
+  const totalQ = SECTIONS.reduce((a,s)=>a+s.questions.length,0);
+  const doneQ = SECTIONS.slice(0,idx).reduce((a,s)=>a+s.questions.length,0);
+  const pct = Math.round(doneQ/totalQ*100);
+
+  document.getElementById('progress-fill').style.width = pct+'%';
+  document.getElementById('progress-text').textContent = `${doneQ} / ${totalQ}`;
+  document.getElementById('section-label-header').textContent = `パート ${idx+1} / ${SECTIONS.length}`;
+
+  let html = `
+    <div class="section-badge">パート ${idx+1} &nbsp;·&nbsp; ${sec.title}</div>
+    <div class="section-intro">${sec.intro.replace(/\n/g,'<br>')}</div>
+  `;
+
+  sec.questions.forEach((q,qi) => {
+    const qIdx = doneQ + qi + 1;
+    html += `<div class="q-card" id="qc-${q.id}">
+      <div class="q-num">Q${qIdx}</div>
+      <div class="q-text">${q.text}</div>
+      <div class="q-options">`;
+    OPTIONS.forEach(opt => {
+      const sel = answers[q.id] === opt.val ? ' selected' : '';
+      html += `<label class="q-option${sel}" onclick="selectAnswer('${q.id}', ${opt.val}, this)">
+        <input type="radio" name="${q.id}" value="${opt.val}">
+        <div class="q-dot"></div>
+        <span>${opt.label}</span>
+      </label>`;
+    });
+    html += `</div><div class="q-required" id="qr-${q.id}">※ この設問に回答してください</div></div>`;
+  });
+
+  const isLast = idx === SECTIONS.length - 1;
+  html += `<div class="test-nav">
+    ${idx > 0 ? `<button class="btn-outline" onclick="renderSection(${idx-1})">← 戻る</button>` : '<span></span>'}
+    <button class="btn-navy" onclick="${isLast ? 'submitTest()' : `nextSection(${idx})`}">
+      ${isLast ? '提出する ✓' : '次へ →'}
+    </button>
+  </div>`;
+
+  document.getElementById('test-body').innerHTML = html;
+  window.scrollTo(0,0);
+}
+
+function selectAnswer(qId, val, el) {
+  answers[qId] = val;
+  const card = document.getElementById('qc-'+qId);
+  card.querySelectorAll('.q-option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('qr-'+qId).style.display = 'none';
+}
+
+function nextSection(idx) {
+  const sec = SECTIONS[idx];
+  let ok = true;
+  sec.questions.forEach(q => {
+    if (answers[q.id] == null) {
+      document.getElementById('qr-'+q.id).style.display = 'block';
+      ok = false;
+    }
+  });
+  if (!ok) { alert('すべての設問に回答してください。'); return; }
+  currentSection = idx + 1;
+  renderSection(currentSection);
+}
+
+function submitTest() {
+  const sec = SECTIONS[SECTIONS.length-1];
+  let ok = true;
+  sec.questions.forEach(q => {
+    if (answers[q.id] == null) {
+      document.getElementById('qr-'+q.id).style.display = 'block';
+      ok = false;
+    }
+  });
+  if (!ok) { alert('すべての設問に回答してください。'); return; }
+
+  // ===== スコア計算 =====
+  const traitScores = {};
+  const traitCounts = {};
+  const allTraitKeys = [...Object.keys(TRAITS), 'RT', 'LI'];
+  allTraitKeys.forEach(t => { traitScores[t] = 0; traitCounts[t] = 0; });
+
+  // 生回答収集（信頼性計算用）
+  const rawAnswers = {};
+  SECTIONS.forEach(sec => {
+    sec.questions.forEach(q => {
+      const raw = answers[q.id] || 3;
+      rawAnswers[q.id] = raw;
+      const scored = q.reverse ? (6 - raw) : raw;
+      if (traitScores[q.trait] !== undefined) {
+        traitScores[q.trait] += scored;
+        traitCounts[q.trait]++;
+      }
+    });
+  });
+
+  // 0-100%変換
+  const traitAvg = {};
+  allTraitKeys.forEach(t => {
+    traitAvg[t] = traitCounts[t] > 0 ? Math.round((traitScores[t]/traitCounts[t]-1)/4*100) : 50;
+  });
+
+  // ===== TS 総合スコア（3サブ軸の加重平均）=====
+  traitAvg['TS'] = Math.round(
+    (traitAvg['TS_WL'] * 0.35) + (traitAvg['TS_IP'] * 0.40) + (traitAvg['TS_EM'] * 0.25)
+  );
+
+  // ===== 小売業適性スコア（RT：加重総合）=====
+  // RT設問 + 他軸からの寄与
+  const rtBase = traitAvg['RT'] || 50;
+  traitAvg['RT'] = Math.round(
+    rtBase          * 0.40 +   // 小売専用設問
+    traitAvg['TS_IP'] * 0.20 + // 対人ストレス耐性
+    traitAvg['KY']  * 0.15 +   // 協調性
+    traitAvg['SE']  * 0.15 +   // 誠実性
+    traitAvg['SJ']  * 0.10     // 主体性
+  );
+
+  // ===== 信頼性尺度（LI）計算 =====
+  // ① 社会的望ましさ検出：q49,q50が両方「とてもよく当てはまる(5)」→疑義
+  const sdQuestions = ['q49','q50'];
+  const sdHighCount = sdQuestions.filter(id => rawAnswers[id] === 5).length;
+  // ② 正直承認設問：q51,q52が「まったく当てはまらない(1)」→否定しすぎ→疑義
+  const haQuestions = ['q51','q52'];
+  const haDenyCount = haQuestions.filter(id => rawAnswers[id] === 1).length;
+  // ③ 極端回答パターン：全設問で1か5ばかりの回答数
+  const allQIds = SECTIONS.flatMap(s => s.questions.map(q => q.id));
+  const extremeCount = allQIds.filter(id => rawAnswers[id] === 1 || rawAnswers[id] === 5).length;
+  const extremeRate = extremeCount / allQIds.length;
+  // ④ 中央値偏り：全問3が多すぎる
+  const midCount = allQIds.filter(id => rawAnswers[id] === 3).length;
+  const midRate = midCount / allQIds.length;
+
+  // 減点制で信頼性スコアを算出（100点スタート）
+  let liScore = 100;
+  if (sdHighCount === 2) liScore -= 30;      // 両方5→強い社会的望ましさ
+  else if (sdHighCount === 1) liScore -= 10;
+  if (haDenyCount === 2) liScore -= 20;      // 正直承認を両方否定
+  else if (haDenyCount === 1) liScore -= 8;
+  if (extremeRate > 0.70) liScore -= 25;    // 70%超が1か5
+  else if (extremeRate > 0.55) liScore -= 12;
+  if (midRate > 0.60) liScore -= 20;        // 60%超が中央値3
+  else if (midRate > 0.45) liScore -= 10;
+  traitAvg['LI'] = Math.max(0, Math.min(100, liScore));
+
+  // 信頼性ラベル
+  const liLabel = traitAvg['LI'] >= 75 ? {label:'高', color:'#2e7d52', warn:''} :
+                  traitAvg['LI'] >= 50 ? {label:'中', color:'#c9a84c', warn:'一部の設問で回答の一貫性に注意が必要です。'} :
+                  {label:'低', color:'#c0392b', warn:'回答パターンに強い社会的望ましさまたは不整合が検出されました。結果の解釈には注意が必要です。'};
+
+  // Determine personality type
+  // AU・RT・LIはタイプ判定から除外
+  const sorted = Object.entries(traitAvg)
+    .filter(([k]) => !['AU','RT','LI'].includes(k))
+    .sort((a,b)=>b[1]-a[1]);
+  const top2 = [sorted[0]?.[0]||'TH', sorted[1]?.[0]||'SE'];
+  let type = PERSONALITY_TYPES.find(p => p.dominant.includes(top2[0]) && p.dominant.includes(top2[1]));
+  if (!type) type = PERSONALITY_TYPES.find(p => p.dominant.includes(top2[0]));
+  if (!type) type = PERSONALITY_TYPES[0];
+
+  const result = {
+    id: Date.now(),
+    name: examineeName,
+    empId: examineeId,
+    dept: examineeDept,
+    date: new Date().toLocaleString('ja-JP'),
+    traitAvg,
+    typeId: type.id,
+    liLabel,
+    answers: {...answers}
+  };
+
+  // ── Supabase 送信 ──────────────────────────────────────
+  const dbRow = {
+    id:        result.id,
+    name:      result.name,
+    emp_id:    result.empId,
+    dept:      result.dept,
+    tested_at: result.date,
+    type_id:   result.typeId,
+    trait_th:  result.traitAvg['TH']    || 50,
+    trait_sj:  result.traitAvg['SJ']    || 50,
+    trait_ky:  result.traitAvg['KY']    || 50,
+    trait_se:  result.traitAvg['SE']    || 50,
+    trait_hk:  result.traitAvg['HK']    || 50,
+    ts_wl:     result.traitAvg['TS_WL'] || 50,
+    ts_ip:     result.traitAvg['TS_IP'] || 50,
+    ts_em:     result.traitAvg['TS_EM'] || 50,
+    ts_total:  result.traitAvg['TS']    || 50,
+    au_score:  result.traitAvg['AU']    || 50,
+    rt_score:  result.traitAvg['RT']    || 50,
+    li_score:  result.traitAvg['LI']    || 80,
+    li_label:  result.liLabel.label     || '中',
+  };
+
+  if (SUPABASE_ENABLED) {
+    supabaseInsert(dbRow).catch(err => {
+      console.error('Supabase送信エラー:', err);
+      // フォールバック：localStorageに保存
+      const existing = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+      existing.push(result);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
+    });
+  } else {
+    // Supabase未設定時はlocalStorageに保存（ローカル動作確認用）
+    const existing = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+    existing.push(result);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
+  }
+  // ──────────────────────────────────────────────────────
+
+  // 提出と同時に個票CSVを自動ダウンロード
+  autoDownloadCSV(result);
+
+  showScreen('complete');
+}
+
+// ============================================================
+// 提出時 個票CSV 自動ダウンロード
+// ============================================================
+function autoDownloadCSV(result) {
+  const type = PERSONALITY_TYPES.find(p => p.id === result.typeId) || PERSONALITY_TYPES[0];
+  const auScore = result.traitAvg['AU'] ?? 50;
+  const auLabel = auScore >= 70 ? '自律型' : auScore >= 40 ? 'バランス型' : '他律型';
+  const liScore = result.traitAvg['LI'] ?? 80;
+  const liLabel = liScore >= 75 ? '高' : liScore >= 50 ? '中' : '低';
+  const rtScore = result.traitAvg['RT'] ?? 50;
+  const tsTotal = Math.round(
+    (result.traitAvg['TS_WL']||50)*0.35 +
+    (result.traitAvg['TS_IP']||50)*0.40 +
+    (result.traitAvg['TS_EM']||50)*0.25
+  );
+
+  // ヘッダー行
+  const headers = [
+    '受検ID','氏名','社員番号','部署','受検日時',
+    'パーソナリティタイプ','自律他律傾向','自律スコア(%)',
+    '小売業適性スコア','回答信頼性','信頼性スコア',
+    'ストレス耐性(総合)','ストレス耐性①業務量','ストレス耐性②対人','ストレス耐性③感情調節',
+    '思考力・分析力','主体性・リーダーシップ','協調性・チームワーク',
+    '誠実性・責任感','変革性・創造力'
+  ];
+
+  // データ行
+  const row = [
+    result.id,
+    result.name,
+    result.empId || '',
+    result.dept || '',
+    result.date,
+    type.name,
+    auLabel,
+    auScore,
+    rtScore,
+    liLabel,
+    liScore,
+    tsTotal,
+    result.traitAvg['TS_WL'] || 50,
+    result.traitAvg['TS_IP'] || 50,
+    result.traitAvg['TS_EM'] || 50,
+    result.traitAvg['TH'] || 50,
+    result.traitAvg['SJ'] || 50,
+    result.traitAvg['KY'] || 50,
+    result.traitAvg['SE'] || 50,
+    result.traitAvg['HK'] || 50,
+  ];
+
+  const csv = '\uFEFF' + headers.join(',') + '\n' + row.join(',');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+
+  // ファイル名：TAL_氏名_受検日.csv（共有フォルダに保存しやすい形式）
+  const dateStr = new Date().toISOString().slice(0,10).replace(/-/g,'');
+  const safeName = result.name.replace(/\s/g, '_');
+  a.download = `TAL_${safeName}_${dateStr}.csv`;
+  a.href = url;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+// ============================================================
+// 再ダウンロード（完了画面から）
+// ============================================================
+function reDownloadCSV() {
+  const existing = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+  if (!existing.length) return;
+  const latest = existing[existing.length - 1];
+  autoDownloadCSV(latest);
+}
+
+// ============================================================
+// 管理者：JSONエクスポート（チーム分析ツール連携用）
+// ============================================================
+function exportJSON() {
+  const results = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+  if (!results.length) { alert('データがありません。'); return; }
+  const json = JSON.stringify(results, null, 2);
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'TAL_results_' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+// 管理者：JSONインポート（他PCのデータを取り込む）
+function importJSON(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const incoming = JSON.parse(ev.target.result);
+      const arr = Array.isArray(incoming) ? incoming : [incoming];
+      const existing = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+      // 重複除去（idで判定）
+      const existingIds = new Set(existing.map(r => r.id));
+      const newItems = arr.filter(r => !existingIds.has(r.id));
+      const merged = [...existing, ...newItems];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+      alert(`✓ ${newItems.length}件を取り込みました（重複 ${arr.length - newItems.length}件はスキップ）`);
+      renderAdmin();
+    } catch(e) {
+      alert('JSONの解析に失敗しました。ファイルを確認してください。');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+// 管理者：複数CSVを一括インポート（各PCのCSVを集約）
+function importCSVFiles(e) {
+  const files = Array.from(e.target.files);
+  if (!files.length) return;
+  const existing = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+  const existingIds = new Set(existing.map(r => r.id));
+  let addedCount = 0;
+  let skipCount = 0;
+  let processed = 0;
+
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const text = ev.target.result.replace(/^\uFEFF/, ''); // BOM除去
+        const lines = text.trim().split('\n');
+        if (lines.length < 2) return;
+        const headers = lines[0].split(',');
+        const idIdx   = headers.indexOf('受検ID');
+        const nameIdx = headers.indexOf('氏名');
+        if (idIdx === -1 || nameIdx === -1) return;
+
+        lines.slice(1).forEach(line => {
+          const cols = line.split(',');
+          const id = Number(cols[idIdx]);
+          if (!id || existingIds.has(id)) { skipCount++; return; }
+          // CSVから最低限のデータを復元してlocalStorageに追加
+          // （CSVは集計用なので完全復元はしない。IDと基本情報のみ）
+          existing.push({
+            id,
+            name:     cols[headers.indexOf('氏名')] || '',
+            empId:    cols[headers.indexOf('社員番号')] || '',
+            dept:     cols[headers.indexOf('部署')] || '',
+            date:     cols[headers.indexOf('受検日時')] || '',
+            typeId:   nameToTypeId(cols[headers.indexOf('パーソナリティタイプ')] || ''),
+            traitAvg: {
+              TH:    Number(cols[headers.indexOf('思考力・分析力')]) || 50,
+              SJ:    Number(cols[headers.indexOf('主体性・リーダーシップ')]) || 50,
+              KY:    Number(cols[headers.indexOf('協調性・チームワーク')]) || 50,
+              SE:    Number(cols[headers.indexOf('誠実性・責任感')]) || 50,
+              HK:    Number(cols[headers.indexOf('変革性・創造力')]) || 50,
+              TS_WL: Number(cols[headers.indexOf('ストレス耐性①業務量')]) || 50,
+              TS_IP: Number(cols[headers.indexOf('ストレス耐性②対人')]) || 50,
+              TS_EM: Number(cols[headers.indexOf('ストレス耐性③感情調節')]) || 50,
+              AU:    Number(cols[headers.indexOf('自律スコア(%)')]) || 50,
+              RT:    Number(cols[headers.indexOf('小売業適性スコア')]) || 50,
+              LI:    Number(cols[headers.indexOf('信頼性スコア')]) || 80,
+              TS:    Number(cols[headers.indexOf('ストレス耐性(総合)')]) || 50,
+            },
+            liLabel: { label: cols[headers.indexOf('回答信頼性')] || '中', color: '#c9a84c', warn: '' },
+          });
+          existingIds.add(id);
+          addedCount++;
+        });
+      } catch(err) { console.error(err); }
+      processed++;
+      if (processed === files.length) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
+        alert(`✓ ${files.length}ファイルを処理しました\n取込: ${addedCount}件 / スキップ: ${skipCount}件（重複）`);
+        renderAdmin();
+      }
+    };
+    reader.readAsText(file);
+  });
+  e.target.value = '';
+}
+
+function nameToTypeId(name) {
+  const map = {
+    '緻密な分析者':'analyzer','ビジョン型リーダー':'leader',
+    '調和型コーディネーター':'coordinator','革新的イノベーター':'innovator',
+    '安定型プロフェッショナル':'stabilizer','共感型コネクター':'connector'
+  };
+  return map[name] || 'analyzer';
+}
+
+// ============================================================
+// ADMIN
+// ============================================================
+async function renderAdmin() {
+  let results = [];
+  if (SUPABASE_ENABLED) {
+    try {
+      document.getElementById('stats-grid').innerHTML = '<div style="padding:20px;color:var(--text3)">読み込み中...</div>';
+      const rows = await supabaseFetchAll();
+      // Supabaseのスネークケース列名をlocalStorage形式に変換
+      results = rows.map(r => ({
+        id:        r.id,
+        name:      r.name,
+        empId:     r.emp_id,
+        dept:      r.dept,
+        date:      r.tested_at,
+        typeId:    r.type_id,
+        liLabel:   { label: r.li_label, color: r.li_label==='高'?'#2e7d52':r.li_label==='中'?'#c9a84c':'#c0392b', warn: '' },
+        traitAvg: {
+          TH:    r.trait_th, SJ: r.trait_sj, KY: r.trait_ky,
+          SE:    r.trait_se, HK: r.trait_hk,
+          TS_WL: r.ts_wl,   TS_IP: r.ts_ip, TS_EM: r.ts_em,
+          TS:    r.ts_total, AU: r.au_score,
+          RT:    r.rt_score, LI: r.li_score,
+        }
+      }));
+    } catch(e) {
+      console.error('Supabase読み込みエラー:', e);
+      document.getElementById('stats-grid').innerHTML = '<div style="padding:20px;color:var(--error)">⚠️ データ取得に失敗しました。Supabase設定を確認してください。</div>';
+      return;
+    }
+  } else {
+    results = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+  }
+
+  // Stats
+  const depts = {};
+  results.forEach(r => { const d = r.dept||'不明'; depts[d]=(depts[d]||0)+1; });
+  const topDept = Object.entries(depts).sort((a,b)=>b[1]-a[1])[0];
+
+  const avgRT = results.length ? Math.round(results.reduce((s,r)=>s+(r.traitAvg['RT']||50),0)/results.length) : '-';
+  const avgLI = results.length ? Math.round(results.reduce((s,r)=>s+(r.traitAvg['LI']||80),0)/results.length) : '-';
+  const lowLiCount = results.filter(r=>(r.traitAvg['LI']||80)<50).length;
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-card"><div class="stat-label">受検者数</div><div class="stat-val">${results.length}</div><div class="stat-sub">名</div></div>
+    <div class="stat-card"><div class="stat-label">最多部署</div><div class="stat-val" style="font-size:22px">${topDept?topDept[0]:'-'}</div><div class="stat-sub">${topDept?topDept[1]+'名':''}</div></div>
+    <div class="stat-card"><div class="stat-label">小売適性 平均</div><div class="stat-val">${avgRT}</div><div class="stat-sub">点（100点満点）</div></div>
+    <div class="stat-card"><div class="stat-label">信頼性 低評価</div><div class="stat-val" style="color:${lowLiCount>0?'#c0392b':'#2e7d52'}">${lowLiCount}</div><div class="stat-sub">名（要注意）</div></div>
+  `;
+
+  // Results list
+  if (!results.length) {
+    document.getElementById('results-list').innerHTML = '<div class="no-results">まだ受検データがありません。</div>';
+  } else {
+    const reversed = [...results].reverse();
+    document.getElementById('results-list').innerHTML = reversed.map(r => renderResultCard(r)).join('');
+  }
+
+  // Guide
+  renderGuide();
+}
+
+function renderResultCard(r) {
+  const type = PERSONALITY_TYPES.find(p=>p.id===r.typeId) || PERSONALITY_TYPES[0];
+  const auScore = r.traitAvg['AU'] ?? 50;
+  const auInfo = getAuLabel(auScore);
+  const liScore = r.traitAvg['LI'] ?? 80;
+  const liInfo = r.liLabel || (liScore>=75?{label:'高',color:'#2e7d52',warn:''}:liScore>=50?{label:'中',color:'#c9a84c',warn:'一部の設問で回答の一貫性に注意が必要です。'}:{label:'低',color:'#c0392b',warn:'回答パターンに強い社会的望ましさまたは不整合が検出されました。'});
+  const rtScore = r.traitAvg['RT'] ?? 50;
+
+  // 小売適性ゲージ
+  const rtColor = rtScore>=75?'#0d1b2a':rtScore>=50?'#c9a84c':'#aaa';
+  const rtLabel = rtScore>=75?'高適性':rtScore>=55?'標準的':rtScore>=40?'要確認':'適性低め';
+
+  // TS3サブ軸
+  const tsSubKeys = [['TS_WL','業務量'],['TS_IP','対人'],['TS_EM','感情調節']];
+  const tsTotal = r.traitAvg['TS'] ?? Math.round(tsSubKeys.reduce((s,[k])=>(s+(r.traitAvg[k]||50)),0)/3);
+
+  // 主要特性バー（TS総合・AU・RT・LI除く）
+  const mainTraits = [
+    ['TH','思考力・分析力'],['SJ','主体性・リーダーシップ'],
+    ['KY','協調性・チームワーク'],['SE','誠実性・責任感'],['HK','変革性・創造力']
+  ];
+  const traitBars = mainTraits.map(([k,name]) => {
+    const v = r.traitAvg[k]||50;
+    const cls = v>=70?'high':v>=40?'mid':'low';
+    return `<div class="trait-row">
+      <div class="trait-label-row"><span class="trait-name">${name}</span><span class="trait-score">${v}%</span></div>
+      <div class="trait-bar-bg"><div class="trait-bar-fill ${cls}" style="width:${v}%"></div></div>
+    </div>`;
+  }).join('');
+
+  // TS3サブ軸バー
+  const tsBars = tsSubKeys.map(([k,label]) => {
+    const v = r.traitAvg[k]||50;
+    const cls = v>=70?'high':v>=40?'mid':'low';
+    return `<div class="trait-row">
+      <div class="trait-label-row"><span class="trait-name">⚡ ${label}</span><span class="trait-score">${v}%</span></div>
+      <div class="trait-bar-bg"><div class="trait-bar-fill ${cls}" style="width:${v}%;background:#1a5c7a"></div></div>
+    </div>`;
+  }).join('');
+
+  // 自律/他律メーター
+  const auMeter = `
+    <div style="background:var(--ivory-dark);border:1px solid var(--border);padding:16px 20px;margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-light)">自律 ⟷ 他律 傾向</span>
+        <span style="font-size:12px;font-weight:700;padding:2px 8px;background:${auInfo.color};color:white">${auInfo.label}（${auScore}%）</span>
+      </div>
+      <div style="position:relative;height:8px;background:linear-gradient(90deg,#2e7d52,#c9a84c,#0d1b2a);border-radius:4px;margin-bottom:6px">
+        <div style="position:absolute;top:-3px;left:calc(${auScore}% - 6px);width:12px;height:14px;background:white;border:2px solid #333;border-radius:2px"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-light)">
+        <span>他律型</span><span>自律型</span>
+      </div>
+    </div>`;
+
+  // 小売業適性ボックス
+  const rtBox = `
+    <div style="border:2px solid ${rtColor};padding:20px 24px;margin-bottom:20px;position:relative;overflow:hidden">
+      <div style="position:absolute;top:0;right:0;background:${rtColor};color:white;font-size:11px;font-weight:700;padding:4px 12px;letter-spacing:0.1em">${rtLabel}</div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;color:var(--text-light);margin-bottom:10px">🛒 小売業適性スコア</div>
+      <div style="display:flex;align-items:flex-end;gap:8px;margin-bottom:12px">
+        <span style="font-family:'DM Serif Display',serif;font-size:40px;color:${rtColor};line-height:1">${rtScore}</span>
+        <span style="font-size:14px;color:var(--text-light);margin-bottom:6px">/ 100点</span>
+      </div>
+      <div style="height:8px;background:var(--ivory-dark);border-radius:4px;margin-bottom:12px">
+        <div style="height:100%;width:${rtScore}%;background:${rtColor};border-radius:4px;transition:width 0.6s"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px;color:var(--text-light)">
+        <div>接客・対人適性 <strong style="color:var(--navy)">${r.traitAvg['RT']||rtScore}%</strong></div>
+        <div>対人ストレス耐性 <strong style="color:var(--navy)">${r.traitAvg['TS_IP']||50}%</strong></div>
+        <div>協調性 <strong style="color:var(--navy)">${r.traitAvg['KY']||50}%</strong></div>
+        <div>誠実性・規律 <strong style="color:var(--navy)">${r.traitAvg['SE']||50}%</strong></div>
+      </div>
+    </div>`;
+
+  // 信頼性ボックス
+  const warnMsg = liInfo.warn ? `<div style="background:#fff3cd;border-left:3px solid #c9a84c;padding:8px 12px;margin-top:10px;font-size:11px;color:#7a5c00;line-height:1.6">⚠️ ${liInfo.warn}</div>` : '';
+  const liBox = `
+    <div style="background:var(--ivory-dark);border:1px solid var(--border);padding:16px 20px;margin-bottom:20px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <span style="font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;color:var(--text-light)">🔒 回答信頼性指標</span>
+        <span style="font-size:13px;font-weight:700;padding:3px 10px;background:${liInfo.color};color:white">信頼性：${liInfo.label}（${liScore}点）</span>
+      </div>
+      <div style="height:6px;background:linear-gradient(90deg,#c0392b,#c9a84c,#2e7d52);border-radius:3px;position:relative;margin-bottom:6px">
+        <div style="position:absolute;top:-4px;left:calc(${liScore}% - 6px);width:12px;height:14px;background:white;border:2px solid #333;border-radius:2px"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-light);margin-bottom:4px">
+        <span>信頼性低（要注意）</span><span>信頼性高（適切）</span>
+      </div>
+      <div style="font-size:11px;color:var(--text-light);line-height:1.7">
+        社会的望ましさ・矛盾パターン・極端回答の3軸で算出。${liScore>=75?'回答に大きな問題は検出されませんでした。':liScore>=50?'軽度の一貫性低下が検出されました。':'強い歪みが検出されています。他の評価情報と合わせて判断してください。'}
+      </div>
+      ${warnMsg}
+    </div>`;
+
+  return `<div class="result-card" id="rc-${r.id}">
+    <div class="result-card-header" onclick="toggleCard(${r.id})">
+      <div>
+        <div class="result-name">${r.name}</div>
+        <div class="result-meta">${r.dept||'部署未選択'} ${r.empId?'· '+r.empId:''} &nbsp;|&nbsp; ${r.date}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <span class="badge badge-type">${type.icon} ${type.name}</span>
+        <span class="badge" style="background:${auInfo.color};color:white">${auInfo.label}</span>
+        <span class="badge" style="background:${rtColor};color:white">小売 ${rtScore}点</span>
+        <span class="badge" style="background:${liInfo.color};color:white">信頼性 ${liInfo.label}</span>
+        <span class="result-toggle">▼</span>
+      </div>
+    </div>
+    <div class="result-detail">
+      ${rtBox}
+      ${liBox}
+      ${auMeter}
+      <div style="margin-bottom:20px">
+        <div style="font-size:11px;font-weight:700;color:var(--text-light);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:14px">ストレス耐性（総合 ${tsTotal}%）</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 24px;margin-bottom:4px">${tsBars}</div>
+      </div>
+      <div class="trait-grid">${traitBars}</div>
+      <div class="profile-section">
+        <div class="profile-title">パーソナリティタイプ</div>
+        <div class="profile-type-box">
+          <div class="profile-type-name">${type.icon} ${type.name}</div>
+          <div class="profile-type-desc">${type.desc}</div>
+        </div>
+        <div class="profile-title">強み</div>
+        <div class="profile-tags">${type.strengths.map(s=>`<span class="profile-tag">${s}</span>`).join('')}</div>
+        <div class="profile-title">適性職種</div>
+        <div class="profile-tags"><span class="profile-tag" style="background:var(--ivory-dark)">${type.fit}</span></div>
+        <div class="profile-advice"><span class="advice-label">マネジメントへのヒント: </span>${type.advice}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function toggleCard(id) {
+  const card = document.getElementById('rc-'+id);
+  card.classList.toggle('open');
+}
+
+function renderGuide() {
+  document.getElementById('guide-content').innerHTML = PERSONALITY_TYPES.map(t => `
+    <div style="background:white;border:1px solid var(--border);padding:24px;margin-bottom:16px">
+      <div style="font-family:'DM Serif Display',serif;font-size:18px;color:var(--navy);margin-bottom:8px">${t.icon} ${t.name}</div>
+      <div style="font-size:13px;color:var(--text-light);line-height:1.8;margin-bottom:14px">${t.desc}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">${t.strengths.map(s=>`<span class="profile-tag">${s}</span>`).join('')}</div>
+      <div style="font-size:12px;color:var(--text-light)"><strong>主な適性：</strong>${t.fit}</div>
+      <div style="font-size:12px;color:var(--text-light);margin-top:6px"><strong>主な支配特性：</strong>${t.dominant.map(d=>(TRAITS[d]||ADMIN_ONLY_TRAITS[d]||{name:d}).name).join('、')}</div>
+    </div>
+  `).join('');
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const names=['results','guide','retail'];
+    t.classList.toggle('active', names[i]===tab);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p=>{
+    p.classList.toggle('active', p.id==='tab-'+tab);
+  });
+  if(tab==='retail') renderRetailGuide();
+}
+
+function renderRetailGuide() {
+  document.getElementById('retail-content').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:28px">
+      <div style="background:white;border:1px solid var(--border);padding:24px">
+        <div style="font-family:'DM Serif Display',serif;font-size:17px;color:var(--navy);margin-bottom:12px">🛒 小売業適性スコアの算出方法</div>
+        <div style="font-size:12px;color:var(--text-light);line-height:2">
+          <strong>小売専用設問 (q41-q48)</strong> × 40%<br>
+          <strong>対人ストレス耐性 (TS_IP)</strong> × 20%<br>
+          <strong>協調性 (KY)</strong> × 15%<br>
+          <strong>誠実性・責任感 (SE)</strong> × 15%<br>
+          <strong>主体性 (SJ)</strong> × 10%<br>
+        </div>
+        <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);font-size:12px;color:var(--text-light)">
+          <strong style="color:var(--navy)">75点以上：高適性</strong> — 即戦力として期待できる<br>
+          <strong style="color:#c9a84c">55-74点：標準的</strong> — 経験・研修で十分育成可能<br>
+          <strong style="color:#aaa">40-54点：要確認</strong> — 職種・部署の慎重なマッチングが必要<br>
+          <strong style="color:#c0392b">39点以下：適性低め</strong> — 接客・販売職以外を検討
+        </div>
+      </div>
+      <div style="background:white;border:1px solid var(--border);padding:24px">
+        <div style="font-family:'DM Serif Display',serif;font-size:17px;color:var(--navy);margin-bottom:12px">🔒 回答信頼性指標の見方</div>
+        <div style="font-size:12px;color:var(--text-light);line-height:2">
+          <strong>① 社会的望ましさ検出</strong>（L尺度）<br>
+          「一度も嘘をついたことがない」等の非現実的回答<br><br>
+          <strong>② 正直承認反応</strong><br>
+          「たまに別のことを考える」等の通常肯定される設問の否定<br><br>
+          <strong>③ 極端回答率</strong><br>
+          全設問の70%超が1か5（回答の硬直性）<br><br>
+          <strong>④ 中央値偏り率</strong><br>
+          全設問の60%超が3（無差別回答の疑い）
+        </div>
+        <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);font-size:12px;color:var(--text-light)">
+          <strong style="color:#2e7d52">75点以上：信頼性高</strong> — 結果をそのまま参照可<br>
+          <strong style="color:#c9a84c">50-74点：信頼性中</strong> — 面談で補足確認を推奨<br>
+          <strong style="color:#c0392b">49点以下：信頼性低</strong> — 結果単独での判断は不可
+        </div>
+      </div>
+    </div>
+    <div style="background:white;border:1px solid var(--border);padding:24px">
+      <div style="font-family:'DM Serif Display',serif;font-size:17px;color:var(--navy);margin-bottom:12px">⚡ ストレス耐性3サブ軸の意味</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;font-size:12px;color:var(--text-light)">
+        <div style="border-left:3px solid #1a5c7a;padding-left:12px">
+          <strong style="color:var(--navy)">① 業務量ストレス耐性</strong><br>
+          繁忙期・多タスク・急な変更への対処力。小売の繁忙期（年末年始・セール等）に特に重要。
+        </div>
+        <div style="border-left:3px solid #1a5c7a;padding-left:12px">
+          <strong style="color:var(--navy)">② 対人ストレス耐性</strong><br>
+          クレーム対応・否定的評価への耐性。接客業において最重要の軸。低いと離職リスクが上がる。
+        </div>
+        <div style="border-left:3px solid #1a5c7a;padding-left:12px">
+          <strong style="color:var(--navy)">③ 感情調節</strong><br>
+          ミス・失敗後の気持ちの切り替え力。チームの雰囲気維持やリピーター接客の質に影響する。
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function exportCSV() {
+  const results = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+  if(!results.length){alert('データがありません。');return;}
+  const header = [
+    '氏名','社員番号','部署','受検日時','タイプ',
+    '自律他律傾向','自律スコア(%)',
+    '小売業適性スコア',
+    '回答信頼性','信頼性スコア',
+    'ストレス耐性(総合)','ストレス耐性①業務量','ストレス耐性②対人','ストレス耐性③感情調節',
+    '思考力・分析力','主体性・リーダーシップ','協調性・チームワーク','誠実性・責任感','変革性・創造力'
+  ].join(',');
+  const rows = results.map(r=>{
+    const type = PERSONALITY_TYPES.find(p=>p.id===r.typeId)||PERSONALITY_TYPES[0];
+    const auScore = r.traitAvg['AU']??50;
+    const auInfo = getAuLabel(auScore);
+    const liScore = r.traitAvg['LI']??80;
+    const liInfo = r.liLabel||(liScore>=75?{label:'高'}:liScore>=50?{label:'中'}:{label:'低'});
+    const tsTotal = r.traitAvg['TS']??Math.round(((r.traitAvg['TS_WL']||50)+(r.traitAvg['TS_IP']||50)+(r.traitAvg['TS_EM']||50))/3);
+    return [
+      r.name, r.empId||'', r.dept||'', r.date, type.name,
+      auInfo.label, auScore,
+      r.traitAvg['RT']||50,
+      liInfo.label, liScore,
+      tsTotal, r.traitAvg['TS_WL']||50, r.traitAvg['TS_IP']||50, r.traitAvg['TS_EM']||50,
+      r.traitAvg['TH']||50, r.traitAvg['SJ']||50, r.traitAvg['KY']||50, r.traitAvg['SE']||50, r.traitAvg['HK']||50
+    ].join(',');
+  });
+  const csv = '\uFEFF' + [header,...rows].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download = 'tal_results_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click();
+}
+
+async function clearData() {
+  if(!confirm('すべての受検データを削除します。この操作は取り消せません。\n本当に削除しますか？')) return;
+  if (SUPABASE_ENABLED) {
+    try {
+      await supabaseDeleteAll();
+      alert('削除しました。');
+    } catch(e) {
+      alert('削除に失敗しました: ' + e.message);
+      return;
+    }
+  } else {
+    localStorage.removeItem(STORAGE_KEY);
+  }
+  renderAdmin();
+}
+</script>
+</body>
+</html>
